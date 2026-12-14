@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+/*
+  FastLink: a switchboard for redirects. Graphite surfaces, one "signal" green that marks a
+  live route, a "fault" red for failures. Borders only (no shadows): it is a dense tool.
+*/
+@theme {
+  --color-ink: #0e1012;        /* canvas */
+  --color-panel: #14171a;      /* raised surface, +3% */
+  --color-well: #0a0c0d;       /* inputs sit below the canvas */
+  --color-wire: rgb(255 255 255 / 0.08);
+  --color-wire-strong: rgb(255 255 255 / 0.14);
+  --color-text: #e6e8ea;
+  --color-dim: #a3a9b0;
+  --color-faint: #6b727a;
+  --color-signal: #3ddc84;
+  --color-signal-ink: #062b16;
+  --color-fault: #f26d6d;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-ink);
+    color: var(--color-text);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2 { text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--color-signal); outline-offset: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+}

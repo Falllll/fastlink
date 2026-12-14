@@ -1,0 +1,32 @@
+{
+  "name": "fastlink",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "prepare": "npm run build -w @fastlink/shared",
+    "dev": "npm run build -w @fastlink/shared && concurrently -k -n api,web -c blue,magenta \"npm run dev -w @fastlink/api\" \"npm run dev -w @fastlink/web\"",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "db:generate": "npm run db:generate -w @fastlink/api",
+    "db:migrate": "npm run db:migrate -w @fastlink/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}
