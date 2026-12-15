@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../src/app.js';
+import { buildApp, type BuildAppOptions } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { createDatabase, type Database } from '../src/db/client.js';
 
@@ -10,11 +10,14 @@ export interface TestContext {
 }
 
 /** Build the app on a fresh in-memory PGlite database with all migrations applied. */
-export async function createTestApp(env: Record<string, string> = {}): Promise<TestContext> {
+export async function createTestApp(
+  env: Record<string, string> = {},
+  overrides: Pick<BuildAppOptions, 'linkCache' | 'clickSink'> = {},
+): Promise<TestContext> {
   const config = loadConfig({ NODE_ENV: 'test', PGLITE_DIR: 'memory://', ...env });
   const database = createDatabase(config);
   await database.migrate();
-  const app = await buildApp({ config, database, logger: false });
+  const app = await buildApp({ config, database, logger: false, ...overrides });
   await app.ready();
   return {
     app,

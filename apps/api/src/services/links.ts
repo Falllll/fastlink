@@ -7,6 +7,7 @@ import {
   type LinkPage,
   type UpdateLinkInput,
 } from '@fastlink/shared';
+import type { CachedLink } from '../cache/link-cache.js';
 import type { Db } from '../db/client.js';
 import { links } from '../db/schema.js';
 import { isUniqueViolation } from '../lib/db-errors.js';
@@ -162,26 +163,25 @@ export async function updateOwnLink(
   return toLink(row, publicBaseUrl);
 }
 
-export async function deleteOwnLink(db: Db, userId: string, id: string): Promise<void> {
-  const deleted = await db
+/** Deletes the link and returns its code so the caller can evict it from the cache. */
+export async function deleteOwnLink(db: Db, userId: string, id: string): Promise<{ code: string }> {
+  const [deleted] = await db
     .delete(links)
     .where(and(eq(links.id, id), eq(links.userId, userId)))
-    .returning({ id: links.id });
-  if (deleted.length === 0) throw errors.notFound('Link not found');
+    .returning({ code: links.code });
+  if (!deleted) throw errors.notFound('Link not found');
+  return deleted;
 }
 
-export interface RedirectTarget {
-  targetUrl: string;
-  expiresAt: Date | null;
-}
-
-export async function findRedirectTarget(db: Db, code: string): Promise<RedirectTarget | null> {
+/** Cache-loader for the redirect route: the few fields the hot path needs. */
+export async function findRedirectTarget(db: Db, code: string): Promise<CachedLink | null> {
   const [row] = await db
-    .select({ targetUrl: links.targetUrl, expiresAt: links.expiresAt })
+    .select({ linkId: links.id, targetUrl: links.targetUrl, expiresAt: links.expiresAt })
     .from(links)
     .where(eq(links.code, code))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  return { linkId: row.linkId, targetUrl: row.targetUrl, expiresAt: row.expiresAt?.getTime() ?? null };
 }
 
 function mustExist<T>(row: T | undefined): T {

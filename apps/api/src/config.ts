@@ -10,6 +10,11 @@ const booleanString = z
   .default('false')
   .transform((v) => v === 'true' || v === '1');
 
+const booleanStringDefaultTrue = z
+  .enum(['true', 'false', '1', '0'])
+  .default('true')
+  .transform((v) => v === 'true' || v === '1');
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   HOST: z.string().default('127.0.0.1'),
@@ -21,6 +26,15 @@ const envSchema = z.object({
   // Proxies whose X-Forwarded-For is trusted (the Next.js dashboard proxies /api from localhost).
   TRUST_PROXY: z.string().default('loopback'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  // Redirect cache. CACHE_ENABLED=false gives the "no cache" baseline for load tests.
+  CACHE_ENABLED: booleanStringDefaultTrue,
+  CACHE_MAX_ENTRIES: z.coerce.number().int().min(1).default(100_000),
+  CACHE_TTL_SECONDS: z.coerce.number().int().min(1).default(86_400),
+  CACHE_NEGATIVE_TTL_SECONDS: z.coerce.number().int().min(1).default(60),
+  // Click batcher: flush at CLICK_BATCH_SIZE clicks or every CLICK_FLUSH_INTERVAL_MS, whichever first.
+  CLICK_BATCH_SIZE: z.coerce.number().int().min(1).max(5_000).default(500),
+  CLICK_FLUSH_INTERVAL_MS: z.coerce.number().int().min(10).default(1_000),
+  CLICK_BUFFER_MAX: z.coerce.number().int().min(1).default(50_000),
 });
 
 export interface Config {
@@ -36,6 +50,17 @@ export interface Config {
   /** proxy-addr trust list, e.g. `loopback` or `10.0.0.0/8`; `false` disables. */
   trustProxy: string | false;
   logLevel: string;
+  cache: {
+    enabled: boolean;
+    maxEntries: number;
+    ttlMs: number;
+    negativeTtlMs: number;
+  };
+  clicks: {
+    maxBatch: number;
+    flushIntervalMs: number;
+    maxBuffer: number;
+  };
 }
 
 /** Load `.env` from the repo root if present (real env vars win). */
@@ -64,5 +89,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     cookieSecure: e.COOKIE_SECURE,
     trustProxy: e.TRUST_PROXY === 'false' ? false : e.TRUST_PROXY,
     logLevel: e.LOG_LEVEL,
+    cache: {
+      enabled: e.CACHE_ENABLED,
+      maxEntries: e.CACHE_MAX_ENTRIES,
+      ttlMs: e.CACHE_TTL_SECONDS * 1000,
+      negativeTtlMs: e.CACHE_NEGATIVE_TTL_SECONDS * 1000,
+    },
+    clicks: {
+      maxBatch: e.CLICK_BATCH_SIZE,
+      flushIntervalMs: e.CLICK_FLUSH_INTERVAL_MS,
+      maxBuffer: e.CLICK_BUFFER_MAX,
+    },
   };
 }
