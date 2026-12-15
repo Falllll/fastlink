@@ -22,6 +22,9 @@ const envSchema = z.object({
   PUBLIC_BASE_URL: z.url().default('http://localhost:4000'),
   DATABASE_URL: z.string().min(1).optional(),
   PGLITE_DIR: z.string().default('.data/pglite'),
+  // worker (default): PGlite runs in a worker thread behind pglite-socket, off the api's event
+  // loop (measured: much lower tail latency under load). inline: on the api's event loop.
+  PGLITE_MODE: z.enum(['inline', 'worker']).default('worker'),
   COOKIE_SECURE: booleanString,
   // Proxies whose X-Forwarded-For is trusted (the Next.js dashboard proxies /api from localhost).
   TRUST_PROXY: z.string().default('loopback'),
@@ -35,6 +38,8 @@ const envSchema = z.object({
   CLICK_BATCH_SIZE: z.coerce.number().int().min(1).max(5_000).default(500),
   CLICK_FLUSH_INTERVAL_MS: z.coerce.number().int().min(10).default(1_000),
   CLICK_BUFFER_MAX: z.coerce.number().int().min(1).default(50_000),
+  // Benchmark only: `sync` writes every click inside the redirect request (breaks the hot-path rule).
+  CLICK_SINK: z.enum(['batched', 'sync']).default('batched'),
   // In-process background jobs (stats rollup, raw-click retention, session cleanup).
   STATS_JOBS_ENABLED: booleanStringDefaultTrue,
   STATS_JOB_INTERVAL_MS: z.coerce.number().int().min(1_000).default(600_000),
@@ -54,6 +59,8 @@ export interface Config {
   databaseUrl?: string;
   /** PGlite data directory (absolute), or `memory://` for an in-memory database. */
   pgliteDir: string;
+  /** Where the embedded PGlite runs (ignored when databaseUrl is set). */
+  pgliteMode: 'inline' | 'worker';
   cookieSecure: boolean;
   /** proxy-addr trust list, e.g. `loopback` or `10.0.0.0/8`; `false` disables. */
   trustProxy: string | false;
@@ -65,6 +72,8 @@ export interface Config {
     negativeTtlMs: number;
   };
   clicks: {
+    /** `batched` (default): in-process batcher. `sync`: one write per redirect, benchmark only. */
+    sink: 'batched' | 'sync';
     maxBatch: number;
     flushIntervalMs: number;
     maxBuffer: number;
@@ -108,6 +117,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     publicBaseUrl: new URL(e.PUBLIC_BASE_URL),
     ...(e.DATABASE_URL ? { databaseUrl: e.DATABASE_URL } : {}),
     pgliteDir,
+    pgliteMode: e.PGLITE_MODE,
     cookieSecure: e.COOKIE_SECURE,
     trustProxy: e.TRUST_PROXY === 'false' ? false : e.TRUST_PROXY,
     logLevel: e.LOG_LEVEL,
@@ -118,6 +128,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       negativeTtlMs: e.CACHE_NEGATIVE_TTL_SECONDS * 1000,
     },
     clicks: {
+      sink: e.CLICK_SINK,
       maxBatch: e.CLICK_BATCH_SIZE,
       flushIntervalMs: e.CLICK_FLUSH_INTERVAL_MS,
       maxBuffer: e.CLICK_BUFFER_MAX,

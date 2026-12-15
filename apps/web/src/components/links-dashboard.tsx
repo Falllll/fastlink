@@ -242,11 +242,14 @@ function LinkRow({ link, fresh }: { link: Link; fresh: boolean }) {
       </div>
       <NextLink
         href={`/links/${link.id}`}
-        aria-label={`Stats for ${link.code}: ${link.totalClicks} clicks`}
         className="group flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm text-dim tabular-nums transition-colors duration-150 hover:bg-white/5 hover:text-text"
       >
+        {/* Accessible name = the visible text plus a hidden suffix: "12 clicks, stats for abc123". */}
         {link.totalClicks.toLocaleString()}
-        <span className="hidden text-faint sm:inline">clicks</span>
+        <span className="sr-only text-faint sm:not-sr-only">
+          {' clicks'}
+          <span className="sr-only">, stats for {link.code}</span>
+        </span>
         <span aria-hidden className="text-faint transition-transform duration-150 group-hover:translate-x-0.5">
           ›
         </span>

@@ -62,7 +62,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
       </form>
       <p className="text-sm text-faint">
         {isLogin ? 'No account yet? ' : 'Already have an account? '}
-        <Link href={isLogin ? '/register' : '/login'} className="text-dim underline-offset-4 hover:text-text hover:underline">
+        <Link href={isLogin ? '/register' : '/login'} className="text-dim underline underline-offset-4 hover:text-text">
           {isLogin ? 'Create one' : 'Sign in'}
         </Link>
       </p>

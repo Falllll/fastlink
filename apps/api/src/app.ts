@@ -1,12 +1,13 @@
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import { NoopLinkCache, type LinkCache } from './cache/link-cache.js';
 import { MemoryLinkCache } from './cache/memory-link-cache.js';
 import { ClickBatcher } from './clicks/click-batcher.js';
 import type { ClickSink } from './clicks/click-sink.js';
 import { writeClickBatch } from './clicks/click-writer.js';
 import { DailyIpHasher } from './clicks/ip-hash.js';
+import { SyncClickWriter } from './clicks/sync-click-writer.js';
 import type { Config } from './config.js';
 import type { Database } from './db/client.js';
 import { runClickRetention, runSessionCleanup } from './jobs/cleanup.js';
@@ -30,6 +31,8 @@ declare module 'fastify' {
     database: Database;
     linkResolver: LinkResolver;
     clickSink: ClickSink;
+    /** Set only when CLICK_SINK=sync (benchmark mode): the redirect awaits a write per click. */
+    syncClickWriter: SyncClickWriter | null;
     ipHasher: DailyIpHasher;
     /** The app's clock (injectable in tests); used for "today" in stats. */
     now: () => Date;
@@ -40,7 +43,7 @@ export interface BuildAppOptions {
   config: Config;
   database: Database;
   /** Pino logger options, or false to disable logging (tests). */
-  logger?: boolean | { level: string; transport?: { target: string } };
+  logger?: FastifyServerOptions['logger'];
   /** Override the link cache (tests); defaults to the in-memory LRU, or none when disabled. */
   linkCache?: LinkCache;
   /** Override the click sink (tests); defaults to the in-process batcher. */
@@ -63,10 +66,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   app.decorate('config', opts.config);
   app.decorate('database', opts.database);
   const linkCache = opts.linkCache ?? createLinkCache(opts.config);
-  app.decorate(
-    'linkResolver',
-    new LinkResolver(linkCache, (code) => findRedirectTarget(opts.database.db, code)),
-  );
+  const linkResolver = new LinkResolver(linkCache, (code) => findRedirectTarget(opts.database.db, code));
+  app.decorate('linkResolver', linkResolver);
   const clickSink =
     opts.clickSink ??
     new ClickBatcher({
@@ -75,12 +76,28 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
       logger: app.log,
     });
   app.decorate('clickSink', clickSink);
+  const syncClickWriter = opts.config.clicks.sink === 'sync' ? new SyncClickWriter(opts.database.db) : null;
+  app.decorate('syncClickWriter', syncClickWriter);
+  if (syncClickWriter) {
+    app.log.warn(
+      'CLICK_SINK=sync: every redirect writes its click to the database inside the request. Benchmark only; use the default (batched) otherwise.',
+    );
+  }
   const now = opts.now ?? (() => new Date());
   app.decorate('now', now);
   app.decorate('ipHasher', new DailyIpHasher(now));
   // Flush buffered clicks on graceful shutdown; runs before the caller closes the database.
   app.addHook('onClose', async () => {
     await clickSink.close();
+    // Lifetime counters, e.g. to check after a load test that the negative cache kept unknown
+    // codes away from the database (`loads` = redirect lookups that reached the database).
+    app.log.info(
+      {
+        linkResolver: { ...linkResolver.stats },
+        ...(clickSink instanceof ClickBatcher ? { clicks: { ...clickSink.stats } } : {}),
+      },
+      'shutdown stats',
+    );
   });
   if (opts.config.stats.jobsEnabled) registerJobs(app, opts.config, opts.database, now);
   registerErrorHandlers(app);

@@ -24,8 +24,9 @@ export function AppHeader({ email }: { email?: string | null | undefined }) {
     <header className="border-b border-wire">
       <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-6 px-6">
         <div className="flex items-center gap-6">
-          <NextLink href="/links" aria-label="FastLink home">
+          <NextLink href="/links">
             <Wordmark />
+            <span className="sr-only"> home</span>
           </NextLink>
           <nav aria-label="Main" className="flex items-center gap-1">
             {NAV.map((item) => {
