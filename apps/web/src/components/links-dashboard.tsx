@@ -1,10 +1,12 @@
 'use client';
 
+import NextLink from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { createLinkSchema, type Link, type LinkPage, type User } from '@fastlink/shared';
 import { api, ApiError } from '@/lib/api';
-import { Button, ErrorNote, Field, Input, Wordmark } from './ui';
+import { AppHeader } from './app-header';
+import { Button, ErrorNote, Field, Input } from './ui';
 
 type LoadState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready' };
 
@@ -61,24 +63,9 @@ export function LinksDashboard() {
     }
   }
 
-  async function logout() {
-    await api('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
-    router.replace('/login');
-  }
-
   return (
     <div className="min-h-dvh">
-      <header className="border-b border-wire">
-        <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-6">
-          <Wordmark />
-          <div className="flex items-center gap-3">
-            {user ? <span className="hidden text-sm text-faint sm:inline">{user.email}</span> : null}
-            <Button variant="quiet" onClick={logout}>
-              Sign out
-            </Button>
-          </div>
-        </div>
-      </header>
+      <AppHeader email={user?.email} />
 
       <main className="mx-auto flex max-w-4xl flex-col gap-10 px-6 py-10">
         <CreateLink
@@ -253,9 +240,17 @@ function LinkRow({ link, fresh }: { link: Link; fresh: boolean }) {
           ) : null}
         </div>
       </div>
-      <span className="hidden w-16 text-right text-sm text-dim tabular-nums sm:block" title="Total clicks">
+      <NextLink
+        href={`/links/${link.id}`}
+        aria-label={`Stats for ${link.code}: ${link.totalClicks} clicks`}
+        className="group flex h-9 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm text-dim tabular-nums transition-colors duration-150 hover:bg-white/5 hover:text-text"
+      >
         {link.totalClicks.toLocaleString()}
-      </span>
+        <span className="hidden text-faint sm:inline">clicks</span>
+        <span aria-hidden className="text-faint transition-transform duration-150 group-hover:translate-x-0.5">
+          ›
+        </span>
+      </NextLink>
       <Button variant="quiet" onClick={copy} aria-label={`Copy ${link.shortUrl}`} className="w-20">
         {copied ? 'Copied' : 'Copy'}
       </Button>

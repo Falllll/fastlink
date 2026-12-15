@@ -109,6 +109,18 @@ export const linkDailyStats = pgTable(
       .$type<{ host: string; clicks: number }[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /** Clicks per device class, bots included: { mobile, desktop, bot, other }. */
+    devices: jsonb('devices')
+      .$type<Partial<Record<'mobile' | 'desktop' | 'bot' | 'other', number>>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
   },
   (t) => [primaryKey({ columns: [t.linkId, t.day] })],
 );
+
+/** Small key/value state for background jobs (e.g. the stats rollup watermark). */
+export const jobState = pgTable('job_state', {
+  name: text('name').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

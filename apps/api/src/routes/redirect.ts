@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { CODE_PATTERN } from '@fastlink/shared';
 import { classifyDevice, referrerHost } from '../clicks/classify.js';
 import { AppError, errors } from '../lib/errors.js';
+import { perMinute } from '../lib/rate-limits.js';
 
 /**
  * GET /:code → 302. Cache first (LinkResolver), database only on a miss. The click goes to the
@@ -11,7 +12,11 @@ export async function redirectRoutes(app: FastifyInstance): Promise<void> {
   const resolver = app.linkResolver;
   const { clickSink, ipHasher } = app;
 
-  app.get<{ Params: { code: string } }>('/:code', async (request, reply) => {
+  // Per client IP, checked in onRequest before any lookup, so unknown codes (404) count too:
+  // that is what bounds a flood of unique random codes, which the negative cache cannot absorb.
+  const limit = perMinute(app.config.rateLimits.redirectPerMin);
+
+  app.get<{ Params: { code: string } }>('/:code', { config: limit }, async (request, reply) => {
     const { code } = request.params;
     if (!CODE_PATTERN.test(code)) throw errors.notFound('Short link not found');
 

@@ -35,6 +35,14 @@ const envSchema = z.object({
   CLICK_BATCH_SIZE: z.coerce.number().int().min(1).max(5_000).default(500),
   CLICK_FLUSH_INTERVAL_MS: z.coerce.number().int().min(10).default(1_000),
   CLICK_BUFFER_MAX: z.coerce.number().int().min(1).default(50_000),
+  // In-process background jobs (stats rollup, raw-click retention, session cleanup).
+  STATS_JOBS_ENABLED: booleanStringDefaultTrue,
+  STATS_JOB_INTERVAL_MS: z.coerce.number().int().min(1_000).default(600_000),
+  STATS_ROLLUP_LINK_CHUNK: z.coerce.number().int().min(1).max(5_000).default(25),
+  STATS_RAW_RETENTION_DAYS: z.coerce.number().int().min(1).default(30),
+  // Rate limits per minute; 0 disables the limit (load tests).
+  REDIRECT_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(0).default(300),
+  LINK_CREATE_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(0).default(30),
 });
 
 export interface Config {
@@ -60,6 +68,20 @@ export interface Config {
     maxBatch: number;
     flushIntervalMs: number;
     maxBuffer: number;
+  };
+  stats: {
+    jobsEnabled: boolean;
+    jobIntervalMs: number;
+    /** Links per rollup transaction. */
+    rollupLinkChunk: number;
+    /** Raw clicks older than this (and already rolled up) are deleted. */
+    rawRetentionDays: number;
+  };
+  rateLimits: {
+    /** Redirects per minute per client IP; 0 = no limit. */
+    redirectPerMin: number;
+    /** Link creations per minute per user (cookie or API key); 0 = no limit. */
+    linkCreatePerMin: number;
   };
 }
 
@@ -99,6 +121,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       maxBatch: e.CLICK_BATCH_SIZE,
       flushIntervalMs: e.CLICK_FLUSH_INTERVAL_MS,
       maxBuffer: e.CLICK_BUFFER_MAX,
+    },
+    stats: {
+      jobsEnabled: e.STATS_JOBS_ENABLED,
+      jobIntervalMs: e.STATS_JOB_INTERVAL_MS,
+      rollupLinkChunk: e.STATS_ROLLUP_LINK_CHUNK,
+      rawRetentionDays: e.STATS_RAW_RETENTION_DAYS,
+    },
+    rateLimits: {
+      redirectPerMin: e.REDIRECT_RATE_LIMIT_PER_MIN,
+      linkCreatePerMin: e.LINK_CREATE_RATE_LIMIT_PER_MIN,
     },
   };
 }

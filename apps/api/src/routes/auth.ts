@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { credentialsSchema, type ApiDataBody, type User } from '@fastlink/shared';
 import { parse } from '../lib/errors.js';
+import { perMinute } from '../lib/rate-limits.js';
 import { currentUser, requireUser, SESSION_COOKIE } from '../plugins/auth.js';
 import { authenticate, createSession, deleteSession, registerUser, SESSION_TTL_MS } from '../services/auth.js';
 
@@ -19,7 +20,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   }
 
   // Per-IP limits on credential endpoints (in-memory store; see DESIGN §5).
-  const authRateLimit = { rateLimit: { max: 10, timeWindow: '1 minute' } };
+  const authRateLimit = perMinute(10);
 
   app.post('/api/auth/register', { config: authRateLimit }, async (request, reply) => {
     const { email, password } = parse(credentialsSchema, request.body);

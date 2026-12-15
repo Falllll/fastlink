@@ -1,4 +1,5 @@
 // Shared k6 setup: register a throwaway user and create `count` links through the public API.
+// Needs LINK_CREATE_RATE_LIMIT_PER_MIN=0 on the api (one user creates far more than 30 links/min).
 import http from 'k6/http';
 import { check, fail } from 'k6';
 
@@ -21,6 +22,7 @@ export function createLinks(count) {
       JSON.stringify({ targetUrl: `https://example.com/load-test/${i}` }),
       { headers: { 'content-type': 'application/json', cookie } },
     );
+    if (res.status === 429) fail('create link hit the rate limit: start the api with LINK_CREATE_RATE_LIMIT_PER_MIN=0');
     if (res.status !== 201) fail(`create link ${i} failed: ${res.status} ${res.body}`);
     codes.push(res.json('data.code'));
   }
