@@ -4,9 +4,13 @@ A URL shortener built to answer one question: **can redirects stay fast under lo
 
 FastLink is a Node.js + TypeScript monorepo: a Fastify API that serves the redirects and a REST API, and a Next.js dashboard with per-link click stats. It runs with one command and no external services: the database is PGlite (Postgres compiled to WebAssembly), and the cache, click queue and rate limits live in the API process behind interfaces, so Redis or a real Postgres can be plugged in later.
 
-All numbers below come from k6 runs on my own laptop. Nothing here is estimated.
+| Your links | Click stats per link |
+|---|---|
+| ![Links](assets/screenshot-links.png) | ![Stats](assets/screenshot-stats.png) |
 
-![FastLink architecture](assets/architecture.svg)
+The links and clicks in these screenshots are local test data.
+
+All numbers below come from k6 runs on my own laptop. Nothing here is estimated.
 
 ## Results
 
@@ -51,6 +55,8 @@ The raw k6 summaries are in [`load-tests/results/`](load-tests/results/).
 </details>
 
 ## How it works
+
+![FastLink architecture](assets/architecture.svg)
 
 ### 1. The redirect path
 
@@ -242,5 +248,5 @@ fastlink/
 ├── e2e/              Playwright end-to-end test
 ├── load-tests/       k6 scripts and results
 ├── postman/          Postman collection
-└── assets/           Architecture figure
+└── assets/           Architecture figure and screenshots
 ```
